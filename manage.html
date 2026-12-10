@@ -43,7 +43,7 @@
       <div id="logo" class="logo">
         <img src="/img/safebox_orange_white.svg" alt="Safebox"/>
       </div>
-      <div class="user-info" style="margin-top:10px; text-align:center;">
+      <div id="userInfo" class="user-info hidden" style="margin-top:10px; text-align:center;">
         <span id="loggedInStatus" style="display:block; margin-bottom:4px; font-size:14px; opacity:0.9;">You are logged in as: '<span id="usernameDisplay" style="font-weight:bold; cursor:pointer; text-decoration:underline; color:var(--highlight-color);" title="Click to change your password"></span>'</span>
         <a id="logoutBtn" href="logout.php" style="font-size:14px; color:#999; text-decoration:underline;">Logout</a>
       </div>
@@ -145,17 +145,20 @@
 		.then(r => r.text())
 		.then(data => {
 			const user = data.trim();
+			const userInfo = document.getElementById('userInfo');
 			if (user === '') {
 				// Authentication is configured but no session: require login
 				document.location = 'signin.html';
 				return;
 			}
-			const userDisplay = document.getElementById('usernameDisplay');
-			const status = document.getElementById('loggedInStatus');
-			if (user && user !== 'NOAUTH' && user !== '') {
-				if (userDisplay) userDisplay.textContent = user;
-				if (status) status.style.display = 'block';
+			if (user === 'NOAUTH') {
+				// Authentication is not configured: hide all auth UI (status, logout, password change)
+				if (userInfo) userInfo.classList.add('hidden');
+				return;
 			}
+			const userDisplay = document.getElementById('usernameDisplay');
+			if (userDisplay) userDisplay.textContent = user;
+			if (userInfo) userInfo.classList.remove('hidden');
 		});
 
 	// Password change form (shown by clicking on the username)
