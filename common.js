@@ -329,7 +329,7 @@ function confirm_uninstall(additional) {
 function update_deployment(additional) {
   //jQuery("#"+additional).html('Loading...');
   pars = '';
-  jQuery('input.additional_'+additional).each(function(index) {
+  jQuery('input.additional_'+additional+', select.additional_'+additional).each(function(index) {
 	console.log('Field ' + $(this).attr('name') + ': ' + $(this).val());
 	//pars += '&'+$(this).attr('id') + '=' + $(this).val();
 	pars += '&'+$(this).attr('name') + '=' + $(this).val();
@@ -383,7 +383,7 @@ function check_deployment(additional) {
 
 function deploy(additional) {
   pars = '';
-  jQuery('input.additional_'+additional).each(function(index) {
+  jQuery('input.additional_'+additional+', select.additional_'+additional).each(function(index) {
 	console.log('Field ' + $(this).attr('name') + ': ' + $(this).val());
 	//pars += '&'+$(this).attr('id') + '=' + $(this).val();
 	pars += '&'+$(this).attr('name') + '=' + $(this).val();
@@ -402,7 +402,7 @@ function deploy(additional) {
 
 function redeploy(additional) {
   pars = '';
-  jQuery('input.additional_'+additional).each(function(index) {
+  jQuery('input.additional_'+additional+', select.additional_'+additional).each(function(index) {
 	console.log('Field ' + $(this).attr('name') + ': ' + $(this).val());
 	//pars += '&'+$(this).attr('id') + '=' + $(this).val();
 	pars += '&'+$(this).attr('name') + '=' + $(this).val();
