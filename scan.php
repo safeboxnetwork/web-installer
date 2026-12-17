@@ -215,7 +215,8 @@ switch ($_GET["op"]) {
 							elseif ($letsencrypt=="ERROR") echo "LETSENCRYPT file: read JSON error...<br><br>";
 							else {
 								$domain = "";
-								foreach ($template->fields as $field) {
+								$saved_values = get_saved_deploy_values($template->name); // values the user previously set for this app
+						foreach ($template->fields as $field) {
 									if ($field->key=="DOMAIN") $domain = $field->value;
 								}
 								if (!empty($domain)) show_letsencrypt($letsencrypt, $domain);
@@ -225,6 +226,7 @@ switch ($_GET["op"]) {
 						$more = 0;
 						echo "<form action=\"#\" method=\"post\" id=\"deploy_{$template->name}_form\">";
 						echo "<div class=\"app-fields\">";
+						$saved_values = get_saved_deploy_values($template->name); // values the user previously set for this app
 						foreach ($template->fields as $field) {
 							if ($field->advanced) $more = 1;
 							echo "<div class=\"app-field ".($field->advanced ? "advanced" : "")."\">";
@@ -238,11 +240,27 @@ switch ($_GET["op"]) {
 								if ($field->type=="select") {
 									echo "<div class=\"input-container\">
 										<select ".($field->required=="true" ? "required" : "")." name=\"{$field->key}\" id=\"{$template->name}_{$field->key}\" class=\"additional_{$template->name}\">";
-									$values = explode(",",$field->value);
-									foreach ($values as $value) {
+									$options = array();
+									foreach (explode(",",$field->value) as $value) {
 										$v_arr = explode(":",$value);
 										if (empty($v_arr[1])) $v_arr[1] = $v_arr[0];
-										echo "<option value=\"{$v_arr[0]}\">{$v_arr[1]}</option>";
+										$options[] = $v_arr;
+									}
+									// restore the value the user previously set for this field
+									$chosen = array_key_exists($field->key,$saved_values) ? $saved_values[$field->key] : null;
+									if ($chosen !== null && $chosen !== "") {
+										// move the previously chosen option to the front of the list
+										foreach ($options as $index => $option) {
+											if ($option[0]==$chosen) {
+												unset($options[$index]);
+												array_unshift($options,$option);
+												break;
+											}
+										}
+									}
+									foreach ($options as $option) {
+										$selected = ($chosen !== null && $chosen !== "" && $option[0]==$chosen) ? " selected" : "";
+										echo "<option value=\"{$option[0]}\"{$selected}>{$option[1]}</option>";
 									}
 									echo "	</select>
 									</div>";
@@ -407,6 +425,9 @@ switch ($_GET["op"]) {
 				}
 			}
 			//var_dump($fields); exit; // TEMP - test generated values
+
+			// remember the values the user set so select fields can be restored on re-read
+			save_deploy_values($_GET["additional"], $fields);
 
 			$payload = base64_encode(json_encode($fields, JSON_UNESCAPED_SLASHES|JSON_PRETTY_PRINT));
 			$arr = array("NAME" => $_GET["additional"], "ACTION" => $_GET["op"], "PAYLOAD" => $payload);

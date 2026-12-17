@@ -383,4 +383,25 @@ function remove_response($key) {
 	}	
 }
 
+function get_saved_deploy_values($app) { // values the user previously set for an application
+
+	global $SHARED_DIR;
+
+	$file = $SHARED_DIR."/values-".strtolower($app).".json";
+	if (!file_exists($file)) return array();
+
+	$data = json_decode(file_get_contents($file),true);
+	if (!is_array($data)) return array();
+
+	return $data;
+}
+
+function save_deploy_values($app, $values) { // remember the values the user set for an application
+
+	global $SHARED_DIR;
+
+	$file = $SHARED_DIR."/values-".strtolower($app).".json";
+	file_put_contents($file, json_encode($values, JSON_UNESCAPED_SLASHES|JSON_PRETTY_PRINT));
+}
+
 ?>
