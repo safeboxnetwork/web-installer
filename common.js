@@ -240,6 +240,28 @@ function upgrade(service) {
   });
 }
 
+// remember selected values of select fields per application so they can be restored on re-render
+var selected_values = {};
+
+function remember_select_values(additional) {
+  var values = {};
+  jQuery('select.additional_'+additional).each(function() {
+    values[$(this).attr('name')] = $(this).val();
+  });
+  selected_values[additional] = values;
+}
+
+function restore_select_values(additional) {
+  var values = selected_values[additional];
+  if (!values) return;
+  jQuery('select.additional_'+additional).each(function() {
+    var name = $(this).attr('name');
+    if (values.hasOwnProperty(name) && $(this).find('option[value="'+values[name]+'"]').length) {
+      $(this).val(values[name]);
+    }
+  });
+}
+
 function load_template(additional, block) {
 
   jQuery("div.deployment").each(function(index) {
@@ -263,6 +285,7 @@ function check_reinstall(additional) {
       if (data!="") {
 	      jQuery("#"+additional).html(data);
 	      jQuery("#popupText").html(data); // manage2
+	      restore_select_values(additional);
       }
       else setTimeout(check_reinstall, 1000, additional);
   });
@@ -328,6 +351,7 @@ function confirm_uninstall(additional) {
 
 function update_deployment(additional) {
   //jQuery("#"+additional).html('Loading...');
+  remember_select_values(additional);
   pars = '';
   jQuery('input.additional_'+additional+', select.additional_'+additional).each(function(index) {
 	console.log('Field ' + $(this).attr('name') + ': ' + $(this).val());
@@ -376,12 +400,14 @@ function check_deployment(additional) {
       if (data!="") {
 	      jQuery("#"+additional).html(data);
 	      jQuery("#popupText").html(data); // manage2
+	      restore_select_values(additional);
       }
       else setTimeout(check_deployment, 1000, additional);
   });
 }
 
 function deploy(additional) {
+  remember_select_values(additional);
   pars = '';
   jQuery('input.additional_'+additional+', select.additional_'+additional).each(function(index) {
 	console.log('Field ' + $(this).attr('name') + ': ' + $(this).val());
@@ -401,6 +427,7 @@ function deploy(additional) {
 }
 
 function redeploy(additional) {
+  remember_select_values(additional);
   pars = '';
   jQuery('input.additional_'+additional+', select.additional_'+additional).each(function(index) {
 	console.log('Field ' + $(this).attr('name') + ': ' + $(this).val());
@@ -544,6 +571,14 @@ function check_session() {
 jQuery(document).ready(function(){
 
 	check_session();
+
+	// remember select choices immediately when the user changes them
+	jQuery(document).on('change', 'select[class^="additional_"]', function() {
+		var additional = $(this).attr('class').replace('additional_','');
+		var values = selected_values[additional] || {};
+		values[$(this).attr('name')] = $(this).val();
+		selected_values[additional] = values;
+	});
 
 	get_version();
 	get_repositories();
