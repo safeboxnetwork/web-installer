@@ -401,13 +401,16 @@ switch ($_GET["op"]) {
 					$gen_arr = explode("|",$field_arr[1]);
 
 					if ($gen_arr[0]=="rand") {
-						// e.g. "rand|32|tr" -> "rand -base64 32 | tr '+/' '-'_'"
-						if (intval($gen_arr[1])==0) $len = 10; // default length
+						// e.g. "rand|32|tr" -> 32 random bytes as URL-safe base64 (Fernet-compatible key)
+						if (intval($gen_arr[1])==0) $len = 32; // default length
 						else $len = $gen_arr[1];
-						$command = "rand -base64 $len";
-						if (isset($gen_arr[2]) && $gen_arr[2]=="tr") $command .= " | tr '+/' '-'_'";
-						$output = shell_exec($command);
-						if ($output === null) $output = "RAND_ERROR";
+
+						try { $base = base64_encode(random_bytes($len)); }
+						catch (Exception $e) { $base = false; }
+
+						if ($base === false) $output = "RAND_ERROR";
+						elseif (isset($gen_arr[2]) && $gen_arr[2]=="tr") $output = strtr($base, "+/", "-_");
+						else $output = $base;
 					}
 					else {
 						if (intval($gen_arr[2])==0) $len = 10; // default length
