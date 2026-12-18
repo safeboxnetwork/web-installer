@@ -400,26 +400,37 @@ switch ($_GET["op"]) {
 
 					$gen_arr = explode("|",$field_arr[1]);
 
-					if (intval($gen_arr[2])==0) $len = 10; // default length
-					else $len = $gen_arr[2];
-
-					if ($gen_arr[0]=="openssl") {
-						if ($gen_arr[1]=="hex") $command = "openssl rand -hex $len";
-						elseif ($gen_arr[1]=="base64") $command = "openssl rand -base64 $len";
-						else $command = "openssl rand $len"; // raw
+					if ($gen_arr[0]=="rand") {
+						// e.g. "rand|32|tr" -> "rand -base64 32 | tr '+/' '-'_'"
+						if (intval($gen_arr[1])==0) $len = 10; // default length
+						else $len = $gen_arr[1];
+						$command = "rand -base64 $len";
+						if (isset($gen_arr[2]) && $gen_arr[2]=="tr") $command .= " | tr '+/' '-'_'";
 						$output = shell_exec($command);
-						if ($output === null) $output = "OPENSSL_ERROR";
+						if ($output === null) $output = "RAND_ERROR";
 					}
 					else {
-						if ($gen_arr[0]=="random") $base = rand(100000,999999);
-						elseif ($gen_arr[0]=="time") $base = time();
-						elseif ($gen_arr[0]!="") $base = $gen_arr[0]; // fix string
-						else $base = rand(100000,999999); // default
+						if (intval($gen_arr[2])==0) $len = 10; // default length
+						else $len = $gen_arr[2];
 
-						if (in_array($gen_arr[1],$algos)) $base = hash($gen_arr[1],$base);
-						else $base = hash("md5",$base); // default alg
+						if ($gen_arr[0]=="openssl") {
+							if ($gen_arr[1]=="hex") $command = "openssl rand -hex $len";
+							elseif ($gen_arr[1]=="base64") $command = "openssl rand -base64 $len";
+							else $command = "openssl rand $len"; // raw
+							$output = shell_exec($command);
+							if ($output === null) $output = "OPENSSL_ERROR";
+						}
+						else {
+							if ($gen_arr[0]=="random") $base = rand(100000,999999);
+							elseif ($gen_arr[0]=="time") $base = time();
+							elseif ($gen_arr[0]!="") $base = $gen_arr[0]; // fix string
+							else $base = rand(100000,999999); // default
 
-						$output = substr($base,0,$len);
+							if (in_array($gen_arr[1],$algos)) $base = hash($gen_arr[1],$base);
+							else $base = hash("md5",$base); // default alg
+
+							$output = substr($base,0,$len);
+						}
 					}
 					$fields["$field_key"] = $output;
 				}
