@@ -399,9 +399,10 @@ switch ($_GET["op"]) {
 					}
 
 					$gen_arr = explode("|",$field_arr[1]);
+					$gen_type = strtolower(trim($gen_arr[0]));
 
-					if (strtolower(trim($gen_arr[0]))=="rand") {
-						// e.g. "rand|32|tr" -> 32 random bytes as URL-safe base64 (Fernet-compatible key)
+					if ($gen_type=="rand" || ($gen_type=="random" && isset($gen_arr[2]) && strtolower(trim($gen_arr[2]))=="tr")) {
+						// e.g. "rand|32|tr" / "random|32|tr" -> N random bytes as URL-safe base64 (Fernet-compatible key)
 						if (intval($gen_arr[1])==0) $len = 32; // default length
 						else $len = $gen_arr[1];
 
