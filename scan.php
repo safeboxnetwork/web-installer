@@ -400,7 +400,7 @@ switch ($_GET["op"]) {
 
 					$gen_arr = explode("|",$field_arr[1]);
 
-					if ($gen_arr[0]=="rand") {
+					if (strtolower(trim($gen_arr[0]))=="rand") {
 						// e.g. "rand|32|tr" -> 32 random bytes as URL-safe base64 (Fernet-compatible key)
 						if (intval($gen_arr[1])==0) $len = 32; // default length
 						else $len = $gen_arr[1];
@@ -409,7 +409,7 @@ switch ($_GET["op"]) {
 						catch (Exception $e) { $base = false; }
 
 						if ($base === false) $output = "RAND_ERROR";
-						elseif (isset($gen_arr[2]) && $gen_arr[2]=="tr") $output = strtr($base, "+/", "-_");
+						elseif (isset($gen_arr[2]) && strtolower(trim($gen_arr[2]))=="tr") $output = strtr($base, "+/", "-_");
 						else $output = $base;
 					}
 					else {
