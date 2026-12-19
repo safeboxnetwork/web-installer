@@ -191,6 +191,22 @@ switch ($_GET["op"]) {
 						$template = json_decode(base64_decode($data["TEMPLATE"]));
 						$template->name = strtolower($template->name);
 
+						$raw_template = null;
+						if ($reinstall) {
+							// the reinstall response replaces each select's option list with the
+							// previously used value; fetch the raw template (ACTION=ask) so the
+							// select lists keep their saved order
+							$raw_arr = array("NAME" => $template->name, "ACTION" => "ask");
+							$raw_json = json_encode($raw_arr, JSON_UNESCAPED_SLASHES|JSON_PRETTY_PRINT);
+							if (set_output("deployment",$raw_json)) {
+								sleep(1);
+								$raw = check_response("deployment");
+								if (!empty($raw) && !empty($raw["deployment"]["TEMPLATE"])) {
+									$raw_template = json_decode(base64_decode($raw["deployment"]["TEMPLATE"]));
+								}
+							}
+						}
+
 						echo '
 						<div class="app-details">
 							<div class="header-block">
@@ -215,8 +231,7 @@ switch ($_GET["op"]) {
 							elseif ($letsencrypt=="ERROR") echo "LETSENCRYPT file: read JSON error...<br><br>";
 							else {
 								$domain = "";
-								$saved_values = get_saved_deploy_values($template->name); // values the user previously set for this app
-						foreach ($template->fields as $field) {
+								foreach ($template->fields as $field) {
 									if ($field->key=="DOMAIN") $domain = $field->value;
 								}
 								if (!empty($domain)) show_letsencrypt($letsencrypt, $domain);
@@ -226,7 +241,6 @@ switch ($_GET["op"]) {
 						$more = 0;
 						echo "<form action=\"#\" method=\"post\" id=\"deploy_{$template->name}_form\">";
 						echo "<div class=\"app-fields\">";
-						$saved_values = get_saved_deploy_values($template->name); // values the user previously set for this app
 						foreach ($template->fields as $field) {
 							if ($field->advanced) $more = 1;
 							echo "<div class=\"app-field ".($field->advanced ? "advanced" : "")."\">";
@@ -240,14 +254,27 @@ switch ($_GET["op"]) {
 								if ($field->type=="select") {
 									echo "<div class=\"input-container\">
 										<select ".($field->required=="true" ? "required" : "")." name=\"{$field->key}\" id=\"{$template->name}_{$field->key}\" class=\"additional_{$template->name}\">";
+									// keep the saved order of the select list: on reinstall the
+									// response only carries the previously used value, so rebuild
+									// the option list from the raw template
+									$options_value = $field->value;
+									if ($reinstall && !empty($raw_template)) {
+										foreach ($raw_template->fields as $raw_field) {
+											if ($raw_field->key==$field->key) {
+												$options_value = $raw_field->value;
+												break;
+											}
+										}
+									}
 									$options = array();
-									foreach (explode(",",$field->value) as $value) {
+									foreach (explode(",",$options_value) as $value) {
 										$v_arr = explode(":",$value);
 										if (empty($v_arr[1])) $v_arr[1] = $v_arr[0];
 										$options[] = $v_arr;
 									}
-									// restore the value the user previously set for this field
-									$chosen = array_key_exists($field->key,$saved_values) ? $saved_values[$field->key] : null;
+									// previously used values are read from the template returned by the
+									// scheduler (shared output directory); nothing is stored on disk
+									$chosen = $field->value;
 									if ($chosen !== null && $chosen !== "") {
 										// move the previously chosen option to the front of the list
 										foreach ($options as $index => $option) {
@@ -440,9 +467,6 @@ switch ($_GET["op"]) {
 				}
 			}
 			//var_dump($fields); exit; // TEMP - test generated values
-
-			// remember the values the user set so select fields can be restored on re-read
-			save_deploy_values($_GET["additional"], $fields);
 
 			$payload = base64_encode(json_encode($fields, JSON_UNESCAPED_SLASHES|JSON_PRETTY_PRINT));
 			$arr = array("NAME" => $_GET["additional"], "ACTION" => $_GET["op"], "PAYLOAD" => $payload);

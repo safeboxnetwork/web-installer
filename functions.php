@@ -383,29 +383,4 @@ function remove_response($key) {
 	}	
 }
 
-function get_saved_deploy_values($app) { // values the user previously set for an application
-
-	global $SHARED_DIR;
-
-	$file = $SHARED_DIR."/values-".strtolower($app).".json";
-	if (!file_exists($file)) $file = sys_get_temp_dir()."/values-".strtolower($app).".json"; // fallback location
-	if (!file_exists($file)) return array();
-
-	$data = json_decode(file_get_contents($file),true);
-	if (!is_array($data)) return array();
-
-	return $data;
-}
-
-function save_deploy_values($app, $values) { // remember the values the user set for an application
-
-	global $SHARED_DIR;
-
-	$json = json_encode($values, JSON_UNESCAPED_SLASHES|JSON_PRETTY_PRINT);
-	$file = $SHARED_DIR."/values-".strtolower($app).".json";
-	if (file_put_contents($file, $json) === false) {
-		file_put_contents(sys_get_temp_dir()."/values-".strtolower($app).".json", $json); // fallback if shared dir is not writable
-	}
-}
-
 ?>
