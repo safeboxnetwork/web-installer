@@ -254,36 +254,32 @@ switch ($_GET["op"]) {
 								if ($field->type=="select") {
 									echo "<div class=\"input-container\">
 										<select ".($field->required=="true" ? "required" : "")." name=\"{$field->key}\" id=\"{$template->name}_{$field->key}\" class=\"additional_{$template->name}\">";
-									// keep the saved order of the select list: on reinstall the
-									// response only carries the previously used value, so rebuild
-									// the option list from the raw template
-									$options_value = $field->value;
+									// the preferred value and order are read from the secret and service
+									// files (injected into the reinstall response by the scheduler) first;
+									// fall back to the template options when the files do not define the
+									// value or the list is not complete
+									$list_value = $field->value;
 									if ($reinstall && !empty($raw_template)) {
 										foreach ($raw_template->fields as $raw_field) {
 											if ($raw_field->key==$field->key) {
-												$options_value = $raw_field->value;
+												$list_value = $raw_field->value;
 												break;
 											}
 										}
 									}
 									$options = array();
-									foreach (explode(",",$options_value) as $value) {
+									if ($reinstall) $chosen = $field->value;
+									else $chosen = null;
+									if ($reinstall && !empty($raw_template) && $field->value==$list_value) $chosen = null; // not defined in the files
+									if ($chosen !== null && $chosen !== "") {
+										// the preferred value from the files goes first
+										$options[] = array($chosen,$chosen);
+									}
+									foreach (explode(",",$list_value) as $value) {
 										$v_arr = explode(":",$value);
 										if (empty($v_arr[1])) $v_arr[1] = $v_arr[0];
-										$options[] = $v_arr;
-									}
-									// previously used values are read from the template returned by the
-									// scheduler (shared output directory); nothing is stored on disk
-									$chosen = $field->value;
-									if ($chosen !== null && $chosen !== "") {
-										// move the previously chosen option to the front of the list
-										foreach ($options as $index => $option) {
-											if ($option[0]==$chosen) {
-												unset($options[$index]);
-												array_unshift($options,$option);
-												break;
-											}
-										}
+										if ($chosen !== null && $chosen !== "" && $v_arr[0]==$chosen) $options[0] = $v_arr; // keep the template label
+										else $options[] = $v_arr;
 									}
 									foreach ($options as $option) {
 										$selected = ($chosen !== null && $chosen !== "" && $option[0]==$chosen) ? " selected" : "";
