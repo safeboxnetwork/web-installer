@@ -183,6 +183,7 @@ switch ($_GET["op"]) {
 	case "check_reinstall":
 		$reinstall = 1;
 	case "check_deployment":
+		if (!isset($reinstall)) $reinstall = 0;
 		$arr = check_response("deployment");
 		if (!empty($arr)) {
 			foreach ($arr as $key=>$data) {
@@ -191,19 +192,41 @@ switch ($_GET["op"]) {
 						$template = json_decode(base64_decode($data["TEMPLATE"]));
 						$template->name = strtolower($template->name);
 
+						// consume the response right away so the raw template request below
+						// can never read this stale response again (both responses use the
+						// same output/deployment.json file)
+						remove_response("$key");
+
 						$raw_template = null;
 						if ($reinstall) {
-							// the reinstall response replaces each select's option list with the
-							// previously used value; fetch the raw template (ACTION=ask) so the
-							// select lists keep their saved order
+							// the reinstall response replaces each select field's value with the
+							// previously used value, so the option lists cannot be rebuilt from it;
+							// ask the scheduler for the raw template (ACTION=ask) and poll until
+							// the response arrives instead of a single fixed sleep, which raced
+							// with the scheduler and produced broken option lists
 							$raw_arr = array("NAME" => $template->name, "ACTION" => "ask");
 							$raw_json = json_encode($raw_arr, JSON_UNESCAPED_SLASHES|JSON_PRETTY_PRINT);
-							if (set_output("deployment",$raw_json)) {
-								sleep(1);
+							$sent = false;
+							for ($retry=0; $retry<40; $retry++) { // wait up to ~20s in total
+								if (!$sent) {
+									// the scheduler deletes the input file only after writing
+									// the response, so the file may still exist right now
+									$sent = set_output("deployment",$raw_json);
+									if (!$sent) { usleep(500000); continue; }
+								}
 								$raw = check_response("deployment");
 								if (!empty($raw) && !empty($raw["deployment"]["TEMPLATE"])) {
-									$raw_template = json_decode(base64_decode($raw["deployment"]["TEMPLATE"]));
+									$candidate = json_decode(base64_decode($raw["deployment"]["TEMPLATE"]));
+									if (!empty($candidate->name) && strtolower($candidate->name)==$template->name) {
+										$raw_template = $candidate;
+										remove_response("deployment");
+										break;
+									}
+									// stale or unexpected response; drop it and keep waiting
+									// for the raw template (the request is already queued)
+									remove_response("deployment");
 								}
+								usleep(500000);
 							}
 						}
 
@@ -241,6 +264,7 @@ switch ($_GET["op"]) {
 						$more = 0;
 						echo "<form action=\"#\" method=\"post\" id=\"deploy_{$template->name}_form\">";
 						echo "<div class=\"app-fields\">";
+						$select_lists = array();
 						foreach ($template->fields as $field) {
 							if ($field->advanced) $more = 1;
 							echo "<div class=\"app-field ".($field->advanced ? "advanced" : "")."\">";
@@ -254,12 +278,11 @@ switch ($_GET["op"]) {
 								if ($field->type=="select") {
 									echo "<div class=\"input-container\">
 										<select ".($field->required=="true" ? "required" : "")." name=\"{$field->key}\" id=\"{$template->name}_{$field->key}\" class=\"additional_{$template->name}\">";
-									// the preferred value and order are read from the secret and service
-									// files (injected into the reinstall response by the scheduler) first;
-									// fall back to the template options when the files do not define the
-									// value or the list is not complete
+									// the option list is taken from the raw template (e.g. "False,True"
+									// or "1:gmail,2:outlook"); the reinstall response only carries the
+									// previously used value, so it cannot be used to rebuild the list
 									$list_value = $field->value;
-									if ($reinstall && !empty($raw_template)) {
+									if (!empty($raw_template)) {
 										foreach ($raw_template->fields as $raw_field) {
 											if ($raw_field->key==$field->key) {
 												$list_value = $raw_field->value;
@@ -267,22 +290,41 @@ switch ($_GET["op"]) {
 											}
 										}
 									}
-									$options = array();
-									if ($reinstall) $chosen = $field->value;
-									else $chosen = null;
-									if ($reinstall && !empty($raw_template) && $field->value==$list_value) $chosen = null; // not defined in the files
-									if ($chosen !== null && $chosen !== "") {
-										// the preferred value from the files goes first
-										$options[] = array($chosen,$chosen);
+									elseif ($reinstall && strpos((string)$list_value,",")===false) {
+										// the raw template could not be fetched and the response only
+										// carries the saved value; fall back to the option list that
+										// was cached on the previous render
+										$cached = get_saved_select_lists($template->name);
+										if (!empty($cached[$field->key])) $list_value = $cached[$field->key];
 									}
+									// remember the resolved list so a later render can rebuild the
+									// options even when the scheduler response carries only the saved value
+									if (!empty($raw_template) || !$reinstall || strpos((string)$list_value,",")!==false) $select_lists[$field->key] = $list_value; // never cache a bare saved value
+									// the saved value is the one from the reinstall response; when it
+									// is identical to the whole option list the scheduler kept the
+									// template default, which means nothing was saved for this field
+									$chosen = ($reinstall && strtolower((string)$field->value) !== strtolower((string)$list_value)) ? $field->value : null;
+
+									$options = array();
 									foreach (explode(",",$list_value) as $value) {
+										if ($value === "") continue; // skip empty entries
 										$v_arr = explode(":",$value);
 										if (empty($v_arr[1])) $v_arr[1] = $v_arr[0];
-										if ($chosen !== null && $chosen !== "" && $v_arr[0]==$chosen) $options[0] = $v_arr; // keep the template label
-										else $options[] = $v_arr;
+										$options[] = $v_arr;
+									}
+									if (empty($options)) $options[] = array("",""); // degenerate empty list
+									// keep the saved value selectable even when it is missing from the
+									// option list (e.g. a value that is no longer offered); matching is
+									// case-insensitive so "True" still selects the "true" of the template
+									$found = false;
+									if ($chosen !== null && $chosen !== "") {
+										foreach ($options as $option) {
+											if (strtolower($option[0])==strtolower($chosen)) { $found = true; break; }
+										}
+										if (!$found) array_unshift($options,array($chosen,$chosen));
 									}
 									foreach ($options as $option) {
-										$selected = ($chosen !== null && $chosen !== "" && $option[0]==$chosen) ? " selected" : "";
+										$selected = ($chosen !== null && $chosen !== "" && strtolower($option[0])==strtolower($chosen)) ? " selected" : "";
 										echo "<option value=\"{$option[0]}\"{$selected}>{$option[1]}</option>";
 									}
 									echo "	</select>
@@ -301,6 +343,7 @@ switch ($_GET["op"]) {
 							}
 							echo "</div>";
 						}
+						if (!empty($select_lists)) save_select_lists($template->name, $select_lists);
 						echo "</div>";
 
                                                 echo "<div class=\"row buttons\">";
@@ -359,8 +402,8 @@ switch ($_GET["op"]) {
 					elseif ($data["STATUS"]=="2") { // deploy
 						echo '<div class="loading">Install has finished.</div>';
 						echo "<script>get_deployments();</script>";
+						remove_response("$key");
 					}
-					remove_response("$key");
 				}
 			}
 		}
