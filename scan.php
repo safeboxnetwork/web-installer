@@ -264,7 +264,6 @@ switch ($_GET["op"]) {
 						$more = 0;
 						echo "<form action=\"#\" method=\"post\" id=\"deploy_{$template->name}_form\">";
 						echo "<div class=\"app-fields\">";
-						$select_lists = array();
 						foreach ($template->fields as $field) {
 							if ($field->advanced) $more = 1;
 							echo "<div class=\"app-field ".($field->advanced ? "advanced" : "")."\">";
@@ -290,16 +289,6 @@ switch ($_GET["op"]) {
 											}
 										}
 									}
-									elseif ($reinstall && strpos((string)$list_value,",")===false) {
-										// the raw template could not be fetched and the response only
-										// carries the saved value; fall back to the option list that
-										// was cached on the previous render
-										$cached = get_saved_select_lists($template->name);
-										if (!empty($cached[$field->key])) $list_value = $cached[$field->key];
-									}
-									// remember the resolved list so a later render can rebuild the
-									// options even when the scheduler response carries only the saved value
-									if (!empty($raw_template) || !$reinstall || strpos((string)$list_value,",")!==false) $select_lists[$field->key] = $list_value; // never cache a bare saved value
 									// the saved value is the one from the reinstall response; when it
 									// is identical to the whole option list the scheduler kept the
 									// template default, which means nothing was saved for this field
@@ -343,7 +332,6 @@ switch ($_GET["op"]) {
 							}
 							echo "</div>";
 						}
-						if (!empty($select_lists)) save_select_lists($template->name, $select_lists);
 						echo "</div>";
 
                                                 echo "<div class=\"row buttons\">";
