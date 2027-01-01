@@ -70,3 +70,14 @@ The Framework Scheduler is under active development. Future plans include:
 - Enhanced monitoring and alerting features.
 - Enhanced disk space management and alerting features.
 - Notifications for better performance and management of your installed applications.
+
+## Authorized mode
+
+As soon as there is a password (`/tmp/.htpasswd`), nothing but the login page is served or accepted without a session. nginx asks `auth_gate.php` before every request: pages are redirected to `signin.html`, PHP calls get `401`.
+
+- The login page is `signin.html`, `signin.php`, `logout.php`, `style.css` and three images. A new file is protected without further settings; add it to `nginx.conf` only if the login page needs it.
+- A new container has no password file, so it asks the scheduler first (the `system` task). Until the scheduler answers, only the login page is served, everything else gets `503`.
+- Installing with a username and password keeps that browser signed in, to follow the progress. The password is always given to the scheduler, so it survives a new container.
+- `install.php` sets the password, so on an installed platform it answers only a signed in user, also when no password is set. A platform with nothing installed belongs to whoever installs it first: do not publish its port before.
+
+Test, on a Linux host with Docker: `docker build -t web-installer:test . && sh test/auth-gate.sh`

@@ -1,3 +1,8 @@
+// a request refused without a session: on to the login page
+if (window.jQuery) jQuery(document).ajaxError(function (event, xhr) {
+  if (xhr.status === 401) document.location = 'signin.html';
+});
+
 
 function updateProgress(percentage) {
     // Clamp percentage between 0 and 99.9 (never reach 100)

@@ -5,7 +5,12 @@ ini_set('session.save_path', '/tmp');
 
 session_start();
 
-$auth_file = "/tmp/.htpasswd";
+// a new container fetches the password file from the scheduler first
+include "functions.php";
+include "auth.php";
+auth_state();
+
+$auth_file = AUTH_FILE;
 
 // If the auth file does not exist yet, redirect back to signin
 if (!file_exists($auth_file)) {
@@ -40,6 +45,7 @@ if ($user == $_POST["AUTH_USERNAME"]) {
 
 	if ($ok) {
 		//echo "OK – jelszó jó!";
+		session_regenerate_id(true);
 		$_SESSION["username"] = $_POST["AUTH_USERNAME"];
 		header('Location: manage.html');
 		exit;

@@ -1,3 +1,8 @@
+// a request refused without a session: on to the login page
+if (window.jQuery) jQuery(document).ajaxError(function (event, xhr) {
+  if (xhr.status === 401) document.location = 'signin.html';
+});
+
 function check_deployments() {
   var url  = 'scan.php?op=check_deployments';
   jQuery.get(url, function(data) {

@@ -1,5 +1,16 @@
 <?php
 include "functions.php";
+include "auth.php";
+
+ini_set('session.save_path', '/tmp');
+
+// Installing sets the password of the platform. On an installed platform only a
+// signed in user may do that, also when no password is set.
+if (!signed_in() && !platform_is_new()) {
+    http_response_code(403);
+    echo "Error: the platform is installed already.";
+    exit;
+}
 
 // Remote access requires authentication credentials
 if ($_POST["REMOTE_ACCESS"] == "yes") {
@@ -13,6 +24,16 @@ if ($_POST["REMOTE_ACCESS"] == "yes") {
 if (!empty($_POST["AUTH_USERNAME"]) && !empty($_POST["AUTH_PASSWORD"])) {
     $htpasswd = $_POST["AUTH_USERNAME"] . ":" . password_hash($_POST["AUTH_PASSWORD"], PASSWORD_DEFAULT);
     file_put_contents("/tmp/.htpasswd", $htpasswd);
+
+    // The scheduler stores the password only with USER_AUTH. Without that a new
+    // web page container would be open again.
+    $_POST["USER_AUTH"] = "yes";
+
+    // The platform is protected from here on. Whoever chose the password stays
+    // signed in, so the progress of the install can be shown.
+    session_start();
+    session_regenerate_id(true);
+    $_SESSION["username"] = $_POST["AUTH_USERNAME"];
 }
 
 
