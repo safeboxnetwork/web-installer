@@ -1,7 +1,16 @@
-// a request refused without a session: on to the login page
+// Authorized mode: without a session every request is refused before it reaches
+// the platform, so nothing is posted. The scanning view still runs, then leads
+// to the login page. While the platform is starting (503) it asks again.
 if (window.jQuery) jQuery(document).ajaxError(function (event, xhr) {
-  if (xhr.status === 401) document.location = 'signin.html';
+  if (xhr.status === 401) setTimeout(foundProtected, 2000);
+  else if (xhr.status === 503) setTimeout(check_interface, 2000);
 });
+
+function foundProtected() {
+  $("#info").html('Previous install has found... Please sign in.');
+  setProgress(80);
+  setTimeout(redirectToAuth, 3000);
+}
 
 
 function updateProgress(percentage) {
@@ -105,9 +114,7 @@ function check_system() {
       setTimeout(redirectToManage, 3000);
     }
     else if (data=='AUTH') {
-      $("#info").html('Previous install has found... Please sign in.');
-      setProgress(80);
-      setTimeout(redirectToAuth, 3000);
+      foundProtected();
     }
     else if (data=='WAIT') {
       setTimeout(check_system, 1000);

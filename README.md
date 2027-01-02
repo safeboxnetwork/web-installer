@@ -73,10 +73,11 @@ The Framework Scheduler is under active development. Future plans include:
 
 ## Authorized mode
 
-As soon as there is a password (`/tmp/.htpasswd`), nothing but the login page is served or accepted without a session. nginx asks `auth_gate.php` before every request: pages are redirected to `signin.html`, PHP calls get `401`.
+As soon as there is a password (`/tmp/.htpasswd`), nothing but the scanning view and the login page is served without a session, and nothing is accepted but a sign-in. nginx asks `auth_gate.php` before every request: pages are redirected to `signin.html`, PHP calls get `401`.
 
+- The scanning view is `index.html`, `scan.html` and `install.js`. Its calls to `scan.php` are refused like any other, so it posts no task: it shows the scan, says that an install was found and leads to the login page.
 - The login page is `signin.html`, `signin.php`, `logout.php`, `style.css` and three images. A new file is protected without further settings; add it to `nginx.conf` only if the login page needs it.
-- A new container has no password file, so it asks the scheduler first (the `system` task). Until the scheduler answers, only the login page is served, everything else gets `503`.
+- A new container has no password file, so it asks the scheduler first (the `system` task). Until the scheduler answers, only the scanning view and the login page are served, everything else gets `503`.
 - Installing with a username and password keeps that browser signed in, to follow the progress. The password is always given to the scheduler, so it survives a new container.
 - `install.php` sets the password, so on an installed platform it answers only a signed in user, also when no password is set. A platform with nothing installed belongs to whoever installs it first: do not publish its port before.
 

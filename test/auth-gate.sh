@@ -1,5 +1,6 @@
 #!/bin/sh
-# In authorized mode nothing but the login page may be served or accepted.
+# In authorized mode nothing but the scanning view and the login page may be
+# served, and nothing but a sign-in accepted.
 # Runs the web installer image against a stand-in for the scheduler.
 #
 #   docker build -t web-installer:test . && sh test/auth-gate.sh
@@ -69,6 +70,7 @@ to() { [ "$(req -o /dev/null -D - "$url$1" | tr -d '\r' | sed -n 's/^Location: /
 body() { [ "$(req "$url$1")" = "$2" ]; }
 inputs() { [ "$(shared 'ls /s/input' | tr '\n' ' ' | sed 's/ $//')" = "$1" ]; }
 
+SCAN_PAGE="/index.html /scan.html /install.js"
 LOGIN_PAGE="/signin.html /style.css /img/safebox_orange_white.svg /img/grey-box.svg /img/yellow-box.png"
 
 docker volume create "$NAME-shared" >/dev/null
@@ -81,7 +83,8 @@ echo "== the scheduler does not answer: closed"
 no_scheduler
 web
 check "the login page is served" status /signin.html 200
-check "the entry page is not" status / 503
+check "the scanning view is served" status / 200
+check "the management page is not" status /manage.html 503
 check "no API call is accepted" status "/scan.php?op=get_interface" 503
 check "no install is accepted" post_status /install.php 503 "AUTH_USERNAME=x&AUTH_PASSWORD=y"
 check "nothing but the status request was written" inputs system.json
@@ -96,19 +99,25 @@ docker run -d --name "$NAME-scheduler" -v "$NAME-shared:/s" alpine sh -c '
 		sleep 0.2
 	done' >/dev/null
 sleep 31
-check "the request is written again and the page is served" status / 200
+check "the request is written again and the page is served" status /manage.html 200
 
 echo "== authorized mode, new container, scan page never opened"
 scheduler "$protected"
 web
-check "the entry page leads to the login page" to / /signin.html
+check "the entry page is the scanning view" status / 200
+for path in $SCAN_PAGE; do
+	check "part of the scanning view: $path" status "$path" 200
+done
+check "the first request of that view is refused" status "/scan.php?op=get_interface" 401
+check "and so is the scan itself" status "/scan.php?op=system" 401
+check "the scanning view posted nothing" inputs ""
 check "the login page is served" status /signin.html 200
 for path in $LOGIN_PAGE; do
 	check "part of the login page: $path" status "$path" 200
 done
 # every other file of the image
 for file in $(docker exec "$NAME" sh -c 'cd /usr/share/nginx/html && find . -type f | sed "s#^\.##"' | sort); do
-	case " $LOGIN_PAGE /signin.php /logout.php " in
+	case " $SCAN_PAGE $LOGIN_PAGE /signin.php /logout.php " in
 	*" $file "*) continue ;;
 	esac
 	case "$file" in
